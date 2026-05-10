@@ -2,35 +2,96 @@
 
 **Author:** DO6DAD  
 **License:** MIT  
-**Version:** 1.0.0
+**Version:** 1.0.0  
+**Namespace:** `DO6DAD.VirtualRadar.Plugin.GeoFenceAlert`
 
 A plugin for [Virtual Radar Server](https://www.virtualradarserver.co.uk/) that monitors aircraft positions and triggers alerts when they enter or leave defined geo-fence zones.
 
 ## Features
 
-- **Polygon-based Geo-Fences** — Define custom zones with multiple points
-- **Real-time Monitoring** — Checks aircraft positions every 5 seconds
-- **Enter/Leave Alerts** — Logs when aircraft enter or leave zones
+- **Rectangle Geo-Fences** — Define zones with min/max latitude/longitude
+- **Circle Geo-Fences** — Define zones with center point and radius in km
+- **Real-time Monitoring** — Configurable check interval (default: 10 seconds)
+- **Enter/Leave Alerts** — Separate toggles for enter and leave events
+- **Altitude Filter** — Minimum altitude threshold for alerts
+- **Pushover Integration** — Optional mobile notifications via Pushover API
 - **WebAdmin Integration** — Configure via VRS Web Interface
-- **Persistent Configuration** — Settings stored in JSON file
-- **Default Zone** — Pre-configured demo zone around Vipperow, Germany
+- **Persistent Configuration** — Settings stored in VRS PluginsConfiguration.txt
 
 ## Requirements
 
-- Virtual Radar Server (VRS) v2.x or v3.x
-- Mono runtime (for Linux) or .NET Framework (for Windows)
-- Newtonsoft.Json.dll (usually included with VRS)
+- Virtual Radar Server (VRS) v3.x
+- Mono runtime (Linux) or .NET Framework (Windows)
+- `VirtualRadar.Interface.dll` and `Newtonsoft.Json.dll` (included with VRS)
 
 ## Installation
 
-### Option 1: Pre-compiled DLL
+### Docker / Container (e.g. sdr-enthusiasts/vrs)
 
-1. Download the latest release from [Releases](https://github.com/dm-o/VRS-GeoFenceAlert/releases)
-2. Copy `DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll` to your VRS `Plugins/` folder
-3. Restart VRS
-4. Configure via WebAdmin → Plugins → GeoFence Alert
+```bash
+# 1. Create plugin directory
+mkdir -p /opt/vrs/Plugins/GeoFenceAlert
 
-### Option 2: Build from Source
+# 2. Copy plugin files
+cp DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll /opt/vrs/Plugins/GeoFenceAlert/
+cp PluginManifest.xml /opt/vrs/Plugins/GeoFenceAlert/
+cp Options.cs /opt/vrs/Plugins/GeoFenceAlert/  # optional: for WebAdmin options
+
+# 3. Add to PluginsConfiguration.txt
+echo 'DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.Options=%3c%3fxml+version%3d%221.0%22%3f%3e%0a%3cOptions%3e%0a++%3cEnabled%3etrue%3c%2fEnabled%3e%0a++%3cCheckIntervalSeconds%3e10%3c%2fCheckIntervalSeconds%3e%0a++%3cGeoFenceType%3eRectangle%3c%2fGeoFenceType%3e%0a++%3cMinLatitude%3e47%3c%2fMinLatitude%3e%0a++%3cMaxLatitude%3e55%3c%2fMaxLatitude%3e%0a++%3cMinLongitude%3e5%3c%2fMinLongitude%3e%0a++%3cMaxLongitude%3e15%3c%2fMaxLongitude%3e%0a++%3cCentreLatitude%3e51%3c%2fCentreLatitude%3e%0a++%3cCentreLongitude%3e10%3c%2fCentreLongitude%3e%0a++%3cRadiusKm%3e50%3c%2fRadiusKm%3e%0a++%3cGeoFenceName%3eDE-Center%3c%2fGeoFenceName%3e%0a++%3cAlertOnEnter%3etrue%3c%2fAlertOnEnter%3e%0a++%3cAlertOnLeave%3etrue%3c%2fAlertOnLeave%3e%0a++%3cMinAltitude%3e0%3c%2fMinAltitude%3e%0a%3c%2fOptions%3e' >> /opt/vrs/config/PluginsConfiguration.txt
+
+# 4. Restart VRS
+docker restart vrs
+```
+
+### Manual Installation
+
+1. Download the latest release from [Releases](../../releases)
+2. Copy `DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll` to your VRS `Plugins/GeoFenceAlert/` folder
+3. Copy `PluginManifest.xml` to the same folder
+4. Add the plugin configuration to `PluginsConfiguration.txt`
+5. Restart VRS
+6. Configure via WebAdmin → Plugins → GeoFence Alert
+
+## Configuration
+
+The plugin is configured via VRS WebAdmin:
+
+1. Open VRS WebAdmin: `http://your-vrs-host:8085/VirtualRadar/WebAdmin/`
+2. Navigate to **Plugins** → **GeoFence Alert**
+3. Configure:
+   - **GeoFence Type:** Rectangle or Circle
+   - **Check Interval:** How often to check (seconds)
+   - **Min Altitude:** Filter out low-altitude aircraft
+   - **Alert on Enter/Leave:** Toggle alert types
+   - **Pushover:** Optional mobile notifications
+
+### Default Configuration (Germany)
+
+```xml
+<Options>
+  <Enabled>true</Enabled>
+  <CheckIntervalSeconds>10</CheckIntervalSeconds>
+  <GeoFenceType>Rectangle</GeoFenceType>
+  <MinLatitude>47</MinLatitude>
+  <MaxLatitude>55</MaxLatitude>
+  <MinLongitude>5</MinLongitude>
+  <MaxLongitude>15</MaxLongitude>
+  <AlertOnEnter>true</AlertOnEnter>
+  <AlertOnLeave>true</AlertOnLeave>
+  <MinAltitude>0</MinAltitude>
+</Options>
+```
+
+### Pushover Setup (Optional)
+
+For mobile notifications:
+1. Get Pushover app: https://pushover.net/
+2. Create an application: https://pushover.net/apps/build
+3. Enter App Token and User Key in WebAdmin
+4. Set priority (-2 to 2) and sound
+
+## Build from Source
 
 ```bash
 # Clone repository
@@ -41,78 +102,74 @@ cd VRS-GeoFenceAlert
 mcs -target:library -out:DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll \
   -r:VirtualRadar.Interface.dll \
   -r:Newtonsoft.Json.dll \
-  src/GeoFenceAlertPlugin.cs
+  -r:System.Net.Http.dll \
+  src/*.cs
 
 # Or build with .NET SDK
-dotnet build src/GeoFenceAlertPlugin.csproj
+dotnet build src/GeoFenceAlert.csproj
 ```
 
-## Configuration
+## File Structure
 
-The plugin stores its configuration in `GeoFenceAlert.json` in your VRS configuration folder (typically `~/.local/share/VirtualRadar/`).
-
-### Example Configuration
-
-```json
-[
-  {
-    "Name": "Vipperow",
-    "Points": [
-      { "Latitude": 53.32, "Longitude": 12.62 },
-      { "Latitude": 53.32, "Longitude": 12.64 },
-      { "Latitude": 53.30, "Longitude": 12.64 },
-      { "Latitude": 53.30, "Longitude": 12.62 }
-    ]
-  }
-]
 ```
-
-### Adding Geo-Fences
-
-1. Open VRS WebAdmin
-2. Navigate to **Plugins** → **GeoFence Alert**
-3. Add zones by defining polygon points (latitude/longitude)
-4. Save and the plugin will monitor immediately
+Plugins/GeoFenceAlert/
+├── DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll   # Main plugin
+├── PluginManifest.xml                              # Version compatibility
+├── Plugin.cs                                       # Source (optional)
+├── Options.cs                                      # Options UI (optional)
+└── README.md                                       # This file
+```
 
 ## How It Works
 
-The plugin hooks into VRS's aircraft list and checks each aircraft's position against configured geo-fences every 5 seconds using the [ray casting algorithm](https://en.wikipedia.org/wiki/Point_in_polygon) for point-in-polygon detection.
+The plugin hooks into VRS's aircraft list and checks each aircraft's position against configured geo-fences at the configured interval.
+
+**Rectangle Mode:** Checks if lat/lon is within min/max bounds.  
+**Circle Mode:** Calculates Haversine distance from center point.
 
 When an aircraft:
-- **Enters** a zone → `ENTER` log entry
-- **Leaves** a zone → `LEAVE` log entry
+- **Enters** a zone → `ENTER` log entry (and Pushover if configured)
+- **Leaves** a zone → `LEAVE` log entry (and Pushover if configured)
 
-Logs are written to both console and `GeoFenceAlert.log` in the configuration folder.
+Logs appear in VRS console output.
 
-## Docker / Container Users
+## Troubleshooting
 
-If running VRS via Docker (e.g., `ghcr.io/sdr-enthusiasts/vrs:latest`):
+**Plugin not showing in WebAdmin:**
+- Verify `PluginsConfiguration.txt` has the plugin entry
+- Check that `PluginManifest.xml` matches your VRS version
+- Restart VRS completely
 
-```bash
-# Copy plugin to container
-docker cp DO6DAD.VirtualRadar.Plugin.GeoFenceAlert.dll vrs:/opt/vrs/Plugins/GeoFenceAlert/
+**No alerts firing:**
+- Check that aircraft are within your defined geo-fence
+- Verify min altitude isn't filtering out your targets
+- Enable both Enter and Leave alerts
 
-# Restart container
-docker restart vrs
-```
+**Pushover not working:**
+- Verify token and user key are correct
+- Check internet connectivity from VRS container
+- Test with Pushover API directly: `curl -s --form-string "token=YOUR_TOKEN" --form-string "user=YOUR_USER" --form-string "message=test" https://api.pushover.net/1/messages.json`
 
 ## Support
 
-- Issues: [GitHub Issues](https://github.com/dm-o/VRS-GeoFenceAlert/issues)
-- Amateur Radio: DO6DAD
+- Issues: [GitHub Issues](../../issues)
+- Amateur Radio: **DO6DAD**
 
 ## Contributing
 
 Pull requests welcome! Areas for improvement:
-- WebAdmin UI for interactive zone drawing
-- Alert notifications (Telegram, Discord, Email)
-- Multiple alert types (altitude, speed, squawk)
-- Import/export of geo-fence definitions
+- Polygon-based geo-fences (multiple points)
+- Multiple simultaneous geo-fences
+- Webhook/Discord/Telegram notifications
+- Alert history log file
+- Geo-fence visualization on map
 
 ## Changelog
 
 ### v1.0.0 (2026-05-10)
 - Initial release
-- Polygon geo-fence detection
+- Rectangle and circle geo-fence detection
 - Enter/leave logging
+- Pushover integration
 - WebAdmin options page
+- Altitude filter
